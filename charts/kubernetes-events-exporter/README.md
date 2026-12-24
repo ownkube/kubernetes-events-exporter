@@ -157,7 +157,9 @@ config:
 Entries in `extraObjects` are manifests, or strings holding one. They are
 rendered as templates, so chart values and helpers are available. Use the string
 form for template syntax that is not valid YAML on its own, such as a multi-line
-`include`. Escape literal curly braces as `{{ "{{ ... }}" }}`.
+`include`, and for templated numbers and booleans: in a plain manifest
+`"{{ ... }}"` has to be quoted, so the result is always a string. Escape literal
+curly braces as `{{ "{{ ... }}" }}`.
 
 ```yaml
 extraObjects:
@@ -186,6 +188,31 @@ extraObjects:
         {{- include "kubernetes-events-exporter.labels" . | nindent 4 }}
     data:
       key: value
+```
+
+A NetworkPolicy that only allows metrics scraping from the `monitoring`
+namespace:
+
+```yaml
+extraObjects:
+  - |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: {{ include "kubernetes-events-exporter.fullname" . }}
+    spec:
+      podSelector:
+        matchLabels:
+          {{- include "kubernetes-events-exporter.selectorLabels" . | nindent 6 }}
+      policyTypes: [Ingress]
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: monitoring
+          ports:
+            - protocol: TCP
+              port: metrics
 ```
 
 ### HA deployment with leader election

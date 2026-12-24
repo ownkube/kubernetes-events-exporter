@@ -57,6 +57,7 @@ helm uninstall kubernetes-events-exporter --namespace monitoring
 | `extraEnv` | list | `[]` | Extra environment variables (for secrets, see example below) |
 | `extraVolumes` | list | `[]` | Extra volumes (e.g. TLS certs) |
 | `extraVolumeMounts` | list | `[]` | Extra volume mounts |
+| `extraObjects` | list | `[]` | Extra Kubernetes objects to deploy with the release, rendered as templates (see example below) |
 | `config` | object | See below | Event exporter configuration (becomes the ConfigMap) |
 
 ### Config
@@ -149,6 +150,69 @@ config:
         index: kube-events
         indexFormat: "kube-events-{2006-01-02}"
         apiKey: ${ELASTIC_API_KEY}
+```
+
+### Deploy extra objects
+
+Entries in `extraObjects` are manifests, or strings holding one. They are
+rendered as templates, so chart values and helpers are available. Use the string
+form for template syntax that is not valid YAML on its own, such as a multi-line
+`include`, and for templated numbers and booleans: in a plain manifest
+`"{{ ... }}"` has to be quoted, so the result is always a string. Escape literal
+curly braces as `{{ "{{ ... }}" }}`.
+
+```yaml
+extraObjects:
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: elastic-secret
+      namespace: "{{ .Release.Namespace }}"
+    spec:
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: my-store
+      target:
+        name: elastic-secret
+      data:
+        - secretKey: api-key
+          remoteRef:
+            key: elastic
+            property: api-key
+  - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: {{ include "kubernetes-events-exporter.fullname" . }}-extra
+      labels:
+        {{- include "kubernetes-events-exporter.labels" . | nindent 4 }}
+    data:
+      key: value
+```
+
+A NetworkPolicy that only allows metrics scraping from the `monitoring`
+namespace:
+
+```yaml
+extraObjects:
+  - |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: {{ include "kubernetes-events-exporter.fullname" . }}
+    spec:
+      podSelector:
+        matchLabels:
+          {{- include "kubernetes-events-exporter.selectorLabels" . | nindent 6 }}
+      policyTypes: [Ingress]
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: monitoring
+          ports:
+            - protocol: TCP
+              port: metrics
 ```
 
 ### HA deployment with leader election

@@ -118,6 +118,27 @@ extraEnv: []
 extraVolumes: []
 extraVolumeMounts: []
 
+# Extra Kubernetes objects to deploy with the release. Each entry is a manifest,
+# or a string holding one, and is rendered as a template. Literal curly braces
+# must be escaped: {{ "{{ ... }}" }}
+extraObjects: []
+  # - apiVersion: external-secrets.io/v1
+  #   kind: ExternalSecret
+  #   metadata:
+  #     name: elastic-secret
+  #     namespace: "{{ .Release.Namespace }}"
+  #   spec:
+  #     secretStoreRef:
+  #       kind: ClusterSecretStore
+  #       name: my-store
+  #     target:
+  #       name: elastic-secret
+  #     data:
+  #       - secretKey: api-key
+  #         remoteRef:
+  #           key: elastic
+  #           property: api-key
+
 # -------------------------------------------------------
 # Event exporter configuration
 # This becomes the config.yaml ConfigMap
